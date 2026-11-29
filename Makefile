@@ -13,6 +13,7 @@ help:
 	@echo "wheel            Build the wheel for the current version."
 	@echo "docker-build     Build the Docker image."
 	@echo "docker-demo      Build the Docker demo site image."
+	@echo "docker-gpu       Build the Docker image with NVIDIA GPU (CUDA) support."
 	@echo "docs             Serve the mkdocs site with live reload."
 	@echo "deploy-docs      Deploy the mkdocs site to GitHub pages."
 	@echo "launcher         Build the launcher binary (fast, no embedded uv) into dist/."
@@ -49,6 +50,13 @@ docker:
 	&& user=`whoami` \
 	&& docker build -f docker/Dockerfile -t $$user/photomapai:v$$version  . \
 	&& docker tag $$user/photomapai:v$$version $$user/photomapai:latest 
+
+.PHONY: docker-gpu
+docker-gpu:
+	version=$$(grep '^version\s*=' pyproject.toml | sed -E 's/.*=\s*"([^"]+)".*/\1/') \
+	&& user=`whoami` \
+	&& docker build -f docker/Dockerfile.gpu -t $$user/photomapai-gpu:v$$version . \
+	&& docker tag $$user/photomapai-gpu:v$$version $$user/photomapai-gpu:latest
 
 # Serve the mkdocs site w/ live reload
 .PHONY: docs

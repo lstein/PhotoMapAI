@@ -1,4 +1,5 @@
 # Builds the full PhotoMapAI application (published as lstein/photomapai).
+# docker/Dockerfile.gpu is the same build with CUDA PyTorch; keep the two in sync.
 # The demo image, with its album locked to "demo", is built by Dockerfile.demo.
 # Use an official Python base image
 FROM python:3.11-slim

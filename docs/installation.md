@@ -102,7 +102,7 @@ docker run -p 8050:8050 -v /path/to/a/picture_folder:/Pictures lstein/photomapai
 
 Change `/path/to/a/picture_folder` to a folder of images you want to browse, then point your browser to `http://localhost:8050`. Your images appear in the container directory `/Pictures`.
 
-The Docker image doesn't include ffmpeg, so videos are skipped unless you add it; see [Video Support](docker.md#video-support) in the Docker guide.
+The Docker image doesn't include ffmpeg, so videos are skipped unless you add it; see [Video Support](docker.md#video-support) in the Docker guide. It also indexes on the CPU only; to use an NVIDIA GPU, see [GPU Acceleration](docker.md#gpu-acceleration).
 
 ---
 
