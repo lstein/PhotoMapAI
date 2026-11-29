@@ -128,6 +128,8 @@ For example:
 docker build -f docker/Dockerfile.gpu --build-arg TORCH_CUDA=cu126 -t photomapai-gpu .
 ```
 
+If you have `make`, `make docker-gpu` (or `make docker-gpu TORCH_CUDA=cu126`) runs the same build and tags the image `<your user name>/photomapai-gpu` with the current version and `latest`.
+
 If you don't have the source code, you can turn the published image into a GPU image. Create an empty folder containing a file named `Dockerfile`:
 
 ```dockerfile

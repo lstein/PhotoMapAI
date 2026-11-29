@@ -5,6 +5,10 @@
 # pin in .github/workflows/deploy-launcher.yml.
 UV_VERSION ?= 0.11.19
 
+# PyTorch CUDA wheel index for `make docker-gpu` (empty = PyPI torch, the newest
+# CUDA). See docker/Dockerfile.gpu and docs/docker.md "GPU Acceleration".
+TORCH_CUDA ?=
+
 default: help
 
 help:
@@ -14,6 +18,7 @@ help:
 	@echo "docker-build     Build the Docker image."
 	@echo "docker-demo      Build the Docker demo site image."
 	@echo "docker-gpu       Build the Docker image with NVIDIA GPU (CUDA) support."
+	@echo "                 Older driver/card: make docker-gpu TORCH_CUDA=cu126 (or cu128)."
 	@echo "docs             Serve the mkdocs site with live reload."
 	@echo "deploy-docs      Deploy the mkdocs site to GitHub pages."
 	@echo "launcher         Build the launcher binary (fast, no embedded uv) into dist/."
@@ -55,7 +60,7 @@ docker:
 docker-gpu:
 	version=$$(grep '^version\s*=' pyproject.toml | sed -E 's/.*=\s*"([^"]+)".*/\1/') \
 	&& user=`whoami` \
-	&& docker build -f docker/Dockerfile.gpu -t $$user/photomapai-gpu:v$$version . \
+	&& docker build -f docker/Dockerfile.gpu --build-arg TORCH_CUDA=$(TORCH_CUDA) -t $$user/photomapai-gpu:v$$version . \
 	&& docker tag $$user/photomapai-gpu:v$$version $$user/photomapai-gpu:latest
 
 # Serve the mkdocs site w/ live reload
