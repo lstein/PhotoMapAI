@@ -431,6 +431,62 @@ metadataModal.addEventListener("click", (e) => {
   }
 });
 
+// Briefly swap a copy button's icon for a checkmark to confirm the copy.
+// A second copy within the second restarts the timer; it must not capture the
+// checkmark as the icon to restore.
+const COPIED_CHECK_SVG = `
+  <svg width="18" height="18" viewBox="0 0 18 18">
+    <rect x="2" y="2" width="14" height="14" rx="3" fill="#faea0e" stroke="#222" stroke-width="2"/>
+    <polyline points="5,10 8,13 13,6" fill="none" stroke="#222" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+`;
+const pendingIconRestores = new WeakMap();
+
+function flashCopiedCheckmark(icon) {
+  let pending = pendingIconRestores.get(icon);
+  if (pending) {
+    clearTimeout(pending.timer);
+  } else {
+    pending = { html: icon.innerHTML };
+    pendingIconRestores.set(icon, pending);
+    icon.innerHTML = COPIED_CHECK_SVG;
+  }
+  pending.timer = setTimeout(() => {
+    icon.innerHTML = pending.html;
+    pendingIconRestores.delete(icon);
+  }, 1000);
+}
+
+// The titlebar's copy button copies the path the drawer is displaying
+// (issue #439), not one looked up from a slide element: in grid view that
+// lookup could hit a placeholder tile or a hidden swiper slide, and copy a
+// different path, or an empty one, under the success checkmark.
+function copyDrawerPath(button) {
+  const filepath = document.getElementById("filepathText")?.textContent || "";
+  if (!filepath) {
+    return;
+  }
+  if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+    alert("Clipboard API not available. Please copy manually.");
+    return;
+  }
+  navigator.clipboard
+    .writeText(filepath)
+    .then(() => flashCopiedCheckmark(button))
+    .catch((err) => {
+      alert("Failed to copy text: " + err);
+    });
+}
+
+// Delegated from the document, like the details table's copy icons below,
+// so the handler survives the drawer markup being replaced.
+document.addEventListener("click", (e) => {
+  const button = e.target.closest?.("#copyTextBtn");
+  if (button) {
+    copyDrawerPath(button);
+  }
+});
+
 document.addEventListener("click", (e) => {
   // Check if the click is on the copy icon or its SVG child
   const icon = e.target.closest(".copy-icon");
@@ -446,26 +502,11 @@ document.addEventListener("click", (e) => {
       }
       const text = clone.textContent.trim();
       if (text) {
-        // Save the original SVG/icon HTML
-        const originalIconHTML = icon.innerHTML;
-        // SVG for a checkbox with a checkmark
-        const checkSVG = `
-          <svg width="18" height="18" viewBox="0 0 18 18">
-            <rect x="2" y="2" width="14" height="14" rx="3" fill="#faea0e" stroke="#222" stroke-width="2"/>
-            <polyline points="5,10 8,13 13,6" fill="none" stroke="#222" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        `;
         navigator.clipboard
           .writeText(text)
-          .then(() => {
-            icon.innerHTML = checkSVG;
-            setTimeout(() => {
-              icon.innerHTML = originalIconHTML;
-            }, 1000);
-          })
+          .then(() => flashCopiedCheckmark(icon))
           .catch((e) => {
             console.error("Failed to copy text:", e);
-            // Optionally show an error icon or message here
           });
       }
     }
