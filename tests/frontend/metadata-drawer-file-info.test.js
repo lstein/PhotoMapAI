@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { jest, describe, it, expect, beforeEach } from "@jest/globals";
+import { jest, describe, it, expect, beforeEach, afterEach } from "@jest/globals";
 
 const JS = "../../photomap/frontend/static/javascript";
 
@@ -191,5 +191,89 @@ describe("drawer titlebar file info", () => {
       mockState.gridViewActive = false;
     }
     expect(document.getElementById("filenameText").textContent).toBe("grid.jpg");
+  });
+});
+
+// Issue #439: the titlebar's copy button copies the path the drawer shows,
+// not one looked up from a .swiper-slide (which in grid view could be a
+// placeholder tile or a hidden swiper slide).
+describe("drawer copy-path button", () => {
+  let writeText;
+
+  beforeEach(() => {
+    drawerDom();
+    jest.useFakeTimers();
+    writeText = jest.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const button = () => document.getElementById("copyTextBtn");
+  const showsCheckmark = () => button().innerHTML.includes("polyline");
+  const flush = () => Promise.resolve().then(() => Promise.resolve());
+
+  it("copies the displayed path even when a slide element disagrees", async () => {
+    // A stale/placeholder slide carrying the current index but another path.
+    const decoy = document.createElement("div");
+    decoy.className = "swiper-slide";
+    decoy.dataset.globalIndex = "7";
+    decoy.dataset.filepath = "";
+    document.body.appendChild(decoy);
+
+    drawer.setDrawerFileInfo({ filename: "a.jpg", filepath: "/photos/2024/a.jpg" });
+    button().click();
+    await flush();
+
+    expect(writeText).toHaveBeenCalledWith("/photos/2024/a.jpg");
+    expect(showsCheckmark()).toBe(true);
+  });
+
+  it("copies nothing and shows no checkmark when no path is displayed", async () => {
+    drawer.setDrawerFileInfo({ filename: "", filepath: "" });
+    button().click();
+    await flush();
+
+    expect(writeText).not.toHaveBeenCalled();
+    expect(showsCheckmark()).toBe(false);
+  });
+
+  it("copies when the click lands on the button's icon", async () => {
+    drawer.setDrawerFileInfo({ filename: "a.jpg", filepath: "/p/a.jpg" });
+    button()
+      .querySelector("svg")
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flush();
+    expect(writeText).toHaveBeenCalledWith("/p/a.jpg");
+  });
+
+  it("restores the original icon after a double copy", async () => {
+    const original = button().innerHTML;
+    drawer.setDrawerFileInfo({ filename: "a.jpg", filepath: "/p/a.jpg" });
+
+    button().click();
+    await flush();
+    jest.advanceTimersByTime(500);
+    button().click();
+    await flush();
+    expect(showsCheckmark()).toBe(true);
+
+    jest.advanceTimersByTime(1000);
+    expect(button().innerHTML).toBe(original);
+  });
+
+  it("shows no checkmark when the clipboard write fails", async () => {
+    const alertSpy = jest.spyOn(window, "alert").mockImplementation(() => {});
+    writeText.mockImplementation(() => Promise.reject(new Error("denied")));
+    drawer.setDrawerFileInfo({ filename: "a.jpg", filepath: "/p/a.jpg" });
+
+    button().click();
+    await flush();
+
+    expect(showsCheckmark()).toBe(false);
+    expect(alertSpy).toHaveBeenCalled();
+    alertSpy.mockRestore();
   });
 });

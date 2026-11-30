@@ -1,9 +1,9 @@
 // control-panel.js
-// This file manages control panel button events (fullscreen, copy, delete)
+// This file manages control panel button events (fullscreen, delete)
 import { downloadItem } from "./download.js";
 import { deleteImage, getIndexMetadata } from "./index.js";
 import { initializePanelAnchor, syncPanelAnchor } from "./panel-anchor.js";
-import { getCurrentFilepath, getCurrentSlideIndex, slideState } from "./slide-state.js";
+import { getCurrentFilepath, getCurrentSlideIndex } from "./slide-state.js";
 import { persistSettings, state } from "./state.js";
 import { errorDetail, hideSpinner, showSpinner } from "./utils.js";
 
@@ -13,7 +13,6 @@ let elements = {};
 function cacheElements() {
   elements = {
     fullscreenBtn: document.getElementById("fullscreenBtn"),
-    copyTextBtn: document.getElementById("copyTextBtn"),
     deleteCurrentFileBtn: document.getElementById("deleteCurrentFileBtn"),
     downloadCurrentFileBtn: document.getElementById("downloadCurrentFileBtn"),
     controlPanel: document.getElementById("controlPanel"),
@@ -120,56 +119,6 @@ function syncPanelVisibility() {
 function handleFullscreenChange() {
   syncPanelVisibility();
   [0, 250, 750].forEach((delay) => setTimeout(syncPanelVisibility, delay));
-}
-
-// Copy text to clipboard
-// Note: this is legacy code and is awkwardly copying the filepath information
-// from the slide dataset. This should be replaced with a more flexible system.
-// In addition, there is duplicated code here for transiently displaying a checkmark
-// after copying. This should be refactored.
-// See metadata-drawer.js for a more robust implementation.
-function handleCopyText() {
-  const globalIndex = slideState.getCurrentSlide().globalIndex;
-  if (globalIndex === -1) {
-    alert("No image selected to copy.");
-    return;
-  }
-  // Get the element of the current slide
-  const slideEl = document.querySelector(`.swiper-slide[data-global-index='${globalIndex}']`);
-  if (!slideEl) {
-    alert("Current slide element not found.");
-    return;
-  }
-  const filepath = slideEl.dataset.filepath || "";
-  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-    navigator.clipboard
-      .writeText(filepath)
-      .then(() => {
-        // Find the icon inside the copyTextBtn
-        const btn = document.getElementById("copyTextBtn");
-        if (btn) {
-          // Try to find an SVG or icon inside the button
-          const icon = btn.querySelector("svg, .icon, i") || btn;
-          const originalIconHTML = icon.innerHTML;
-          // SVG for a checkbox with a checkmark
-          const checkSVG = `
-          <svg width="18" height="18" viewBox="0 0 18 18">
-            <rect x="2" y="2" width="14" height="14" rx="3" fill="#faea0e" stroke="#222" stroke-width="2"/>
-            <polyline points="5,10 8,13 13,6" fill="none" stroke="#222" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        `;
-          icon.innerHTML = checkSVG;
-          setTimeout(() => {
-            icon.innerHTML = originalIconHTML;
-          }, 1000);
-        }
-      })
-      .catch((err) => {
-        alert("Failed to copy text: " + err);
-      });
-  } else {
-    alert("Clipboard API not available. Please copy manually.");
-  }
 }
 
 // Delete the current file
@@ -312,9 +261,6 @@ function setupControlPanelEventListeners() {
   }
 
   // Copy text button
-  if (elements.copyTextBtn) {
-    elements.copyTextBtn.addEventListener("click", handleCopyText);
-  }
 
   // Delete current file button
   if (elements.downloadCurrentFileBtn) {
