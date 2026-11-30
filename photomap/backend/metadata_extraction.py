@@ -210,6 +210,12 @@ class ExifExtractor:
 
         # Now get the tags in ExifTags.IFD with special GPS handling
         for ifd_id in ExifTags.IFD:
+            # IFD1 describes the embedded thumbnail, not the photo. It reuses
+            # the main image's tag numbers (Orientation, ImageWidth,
+            # XResolution…), so flattening it into this dict would let the
+            # thumbnail's values overwrite the photo's.
+            if ifd_id == ExifTags.IFD.IFD1:
+                continue
             try:
                 ifd = exif_data.get_ifd(ifd_id)
                 if not ifd:

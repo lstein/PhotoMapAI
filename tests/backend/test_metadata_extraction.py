@@ -274,3 +274,37 @@ class TestExifRationals:
         gps = {7: (IFDRational(24, 1), IFDRational(59, 1), IFDRational(0, 1))}
         meta = MetadataExtractor.extract_image_metadata(_jpeg_with_exif(tmp_path, {}, gps))
         assert "GPSTimeStamp" not in meta
+
+
+class TestExifThumbnailIfd:
+    def test_thumbnail_tags_do_not_overwrite_the_photos(self, tmp_path):
+        from PIL import ExifTags, Image
+
+        exif = Image.Exif()
+        exif[ExifTags.Base.Orientation] = 6
+        exif[ExifTags.Base.Make] = "Canon"
+        thumb = exif.get_ifd(ExifTags.IFD.IFD1)
+        thumb[ExifTags.Base.Orientation] = 1
+        thumb[ExifTags.Base.ImageWidth] = 160
+        thumb[ExifTags.Base.Compression] = 6
+        img = MagicMock()
+        img.info = {"exif": b"present"}
+        img.getexif.return_value = exif
+
+        meta = MetadataExtractor.extract_image_metadata(img)
+        assert meta["Orientation"] == 6
+        assert "ImageWidth" not in meta
+        assert "Compression" not in meta
+
+    def test_real_jpeg_with_thumbnail_ifd_drops_thumbnail_housekeeping(self):
+        from PIL import ExifTags, Image
+
+        path = Path(__file__).parent / "test_images" / "building2.jpg"
+        img = Image.open(path)
+        if not img.getexif().get_ifd(ExifTags.IFD.IFD1):
+            import pytest
+
+            pytest.skip("fixture has no thumbnail IFD")
+        meta = MetadataExtractor.extract_image_metadata(img)
+        assert "JpegIFOffset" not in meta
+        assert "JpegIFByteCount" not in meta
