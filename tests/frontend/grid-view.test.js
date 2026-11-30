@@ -259,9 +259,45 @@ describe("grid-view.js", () => {
     it("drops the placeholder once the tile's fetch has failed", async () => {
       gridViewManager = await initializeGridSwiper();
 
+      gridViewManager.loadedImageIndices.add(0);
       gridViewManager.markMetadataUnavailable(0);
 
       expect(mockClearMetadataOverlay).toHaveBeenLastCalledWith({ loading: false, globalIndex: 0 });
+    });
+
+    it("ignores a failed fetch for a tile trimmed out of the grid", async () => {
+      gridViewManager = await initializeGridSwiper();
+      gridViewManager.loadedImageIndices.delete(0);
+
+      gridViewManager.markMetadataUnavailable(0);
+
+      expect(gridViewManager.metadataUnavailable.has(0)).toBe(false);
+    });
+
+    it("repaints the drawer when seeking to a tile already in the grid", async () => {
+      gridViewManager = await initializeGridSwiper();
+      gridViewManager.gridInitialized = true;
+      const data = { filename: "b.jpg", filepath: "/p/b.jpg", description: "" };
+      gridViewManager.slideData[3] = data;
+      const slideEl = document.createElement("div");
+      slideEl.className = "swiper-slide";
+      slideEl.dataset.globalIndex = "3";
+      document.getElementById("gridViewContainer").appendChild(slideEl);
+      mockSwiperInstance.slides = [slideEl];
+      mockSlideState.getCurrentSlide.mockReturnValue({ globalIndex: 3, totalCount: 10, isSearchMode: false });
+      mockSetDrawerFileInfo.mockClear();
+
+      try {
+        window.dispatchEvent(new CustomEvent("seekToSlideIndex", { detail: { globalIndex: 3, isSearchMode: false } }));
+        expect(mockSetDrawerFileInfo).toHaveBeenCalledWith(data);
+      } finally {
+        mockSlideState.getCurrentSlide.mockReturnValue({
+          globalIndex: 0,
+          searchIndex: null,
+          totalCount: 10,
+          isSearchMode: false,
+        });
+      }
     });
 
     it("repaints the drawer when the selected tile's metadata lands", async () => {

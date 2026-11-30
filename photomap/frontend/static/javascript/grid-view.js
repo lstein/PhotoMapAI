@@ -209,7 +209,10 @@ class GridViewManager {
       const gridContainer = document.getElementById("gridViewContainer");
       const slideEl = gridContainer.querySelector(`.swiper-slide[data-global-index='${globalIndex}']`);
       if (slideEl) {
-        this.updateCurrentSlideHighlight(globalIndex);
+        // Repaint the drawer and score too, not just the highlight. This used
+        // to be done by the hidden single swiper, which no longer touches the
+        // drawer while grid view is active (issue #438).
+        this.updateCurrentSlide();
         const slideIndex = Array.from(this.swiper.slides).indexOf(slideEl);
         const screenIndex = Math.floor(slideIndex / (this.currentRows * this.currentColumns));
         this.swiper.slideTo(screenIndex * this.currentColumns);
@@ -756,6 +759,11 @@ class GridViewManager {
   }
 
   markMetadataUnavailable(globalIndex) {
+    // A fetch for a tile trimmed out of the grid while it was in flight: the
+    // tile gets a fresh fetch if it is loaded again, so don't mark it.
+    if (!this.loadedImageIndices.has(globalIndex)) {
+      return;
+    }
     this.metadataUnavailable.add(globalIndex);
     if (this.isCurrentTile(globalIndex)) {
       this.updateMetadataOverlay();
