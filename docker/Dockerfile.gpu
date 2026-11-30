@@ -1,29 +1,32 @@
-# Builds the full PhotoMapAI application with NVIDIA GPU (CUDA) support.
+# Builds the full PhotoMapAI application with GPU support: NVIDIA (CUDA) by
+# default, or AMD (ROCm) with --build-arg TORCH_INDEX=rocmX.Y.
 # Identical to docker/Dockerfile except for the PyTorch build it installs;
 # keep the two in sync. See docs/docker.md ("GPU Acceleration") for the host
-# setup that `docker run --gpus all` needs.
+# setup and `docker run` options each vendor needs.
 FROM python:3.11-slim
 
-# Which CUDA build of PyTorch to install.
+# Which GPU build of PyTorch to install.
 #
 # Empty (the default): PyPI's own torch, which on Linux x86-64 is already a
 # CUDA build of the newest release, bundling a recent CUDA (13.x as of torch
-# 2.15). That needs a recent driver and drops pre-Turing cards.
+# 2.15). That needs a recent NVIDIA driver and drops pre-Turing cards.
 #
-# A PyTorch wheel-index tag (cu126, cu128, ...): torch and torchvision come
-# from https://download.pytorch.org/whl/<tag> instead, for older drivers or
-# cards. Each such index only carries a few torch releases, which is why this
-# installs from it with --index-url *before* installing PhotoMapAI. Merely
-# adding it as an --extra-index-url lets pip prefer a newer PyPI release and
-# silently ignore the tag.
-ARG TORCH_CUDA=
+# A PyTorch wheel-index tag: torch and torchvision come from
+# https://download.pytorch.org/whl/<tag> instead. cu126, cu128, ... pick an
+# older CUDA for older NVIDIA drivers or cards; rocmX.Y picks a ROCm build for
+# AMD GPUs (PyPI has no ROCm torch, so AMD always needs this). Each such index
+# only carries a few torch releases, which is why this installs from it with
+# --index-url *before* installing PhotoMapAI. Merely adding it as an
+# --extra-index-url lets pip prefer a newer PyPI release and silently ignore
+# the tag.
+ARG TORCH_INDEX=
 
 WORKDIR /app
 
 COPY pyproject.toml .
 COPY photomap ./photomap
 COPY docker/scripts/remove_bundled_ffmpeg.py /tmp/
-# The NVIDIA runtime libraries are separate wheels that torch depends on
+# The GPU runtime libraries are separate wheels that torch depends on
 # (nvidia-cublas, nvidia-cuda-runtime, ...); never add --no-deps to a torch
 # install, or torch fails to import for want of libcudart.
 # The image deliberately ships without ffmpeg: imageio-ffmpeg bundles a GPLv3
@@ -31,20 +34,29 @@ COPY docker/scripts/remove_bundled_ffmpeg.py /tmp/
 # this one), and --no-cache-dir keeps the wheel out of pip's cache. See
 # docs/docker.md for adding a distribution ffmpeg to restore video support.
 RUN pip install --no-cache-dir --upgrade pip \
-    && if [ -n "$TORCH_CUDA" ]; then \
-         pip install --no-cache-dir --index-url "https://download.pytorch.org/whl/$TORCH_CUDA" torch torchvision; \
+    && if [ -n "$TORCH_INDEX" ]; then \
+         pip install --no-cache-dir --index-url "https://download.pytorch.org/whl/$TORCH_INDEX" torch torchvision; \
        fi \
     && pip install --no-cache-dir . \
     && python /tmp/remove_bundled_ffmpeg.py \
     && rm /tmp/remove_bundled_ffmpeg.py
+# ROCm's wheels link against system libraries that python:3.11-slim lacks
+# (libatomic, for one); the CUDA wheels need none.
+RUN case "$TORCH_INDEX" in \
+      rocm*) apt-get update \
+             && apt-get install -y --no-install-recommends libatomic1 \
+             && rm -rf /var/lib/apt/lists/* ;; \
+    esac
 # Fail the build if the torch that ended up installed can't use a GPU, or
-# isn't the CUDA build that TORCH_CUDA asked for.
-RUN TORCH_CUDA="$TORCH_CUDA" python -c "\
+# isn't the build that TORCH_INDEX asked for. A ROCm torch reports
+# torch.version.hip and leaves torch.version.cuda as None.
+RUN TORCH_INDEX="$TORCH_INDEX" python -c "\
 import os, sys, torch; \
-want = os.environ['TORCH_CUDA']; \
-sys.exit('torch has no CUDA support: ' + torch.__version__) if not torch.version.cuda else None; \
+want = os.environ['TORCH_INDEX']; \
+gpu = torch.version.cuda or getattr(torch.version, 'hip', None); \
+sys.exit('torch has no GPU support: ' + torch.__version__) if not gpu else None; \
 sys.exit('expected a +' + want + ' torch, got ' + torch.__version__) if want and not torch.__version__.endswith('+' + want) else None; \
-print('torch', torch.__version__, 'CUDA', torch.version.cuda)"
+print('torch', torch.__version__, 'CUDA', torch.version.cuda, 'HIP', getattr(torch.version, 'hip', None))"
 RUN python -c "from photomap.backend.encoders import import_openai_clip; import_openai_clip().load('ViT-B/32')"
 
 RUN rm -rf ./photomap ./build ./dist ./demo_images/photomap_index/
