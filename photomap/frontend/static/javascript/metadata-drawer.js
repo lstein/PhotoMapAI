@@ -76,7 +76,17 @@ export function toggleMetadataOverlay() {
 
 // Update banner with current slide's metadata
 export function updateMetadataOverlay(slide) {
+  // In grid view the drawer belongs to GridViewManager.updateMetadataOverlay.
+  // The single swiper stays alive (hidden) underneath and still rebuilds on
+  // album changes, so without this its slideChange handlers would overwrite
+  // the drawer with whatever its own buffer is showing (issue #438).
+  if (state.gridViewActive) {
+    return;
+  }
   if (!slide) {
+    // Nothing on screen (an empty album, or no slides yet): blank the drawer
+    // rather than leave it describing the previous album's image.
+    clearMetadataOverlay();
     return;
   }
 
@@ -125,6 +135,37 @@ export function setDrawerFileInfo(data) {
   const metadataLink = document.getElementById("metadataLink");
   if (metadataLink) {
     metadataLink.href = data?.metadata_url || "#";
+  }
+}
+
+// Empty the drawer instead of leaving the previous item's name, path, details
+// and "{ }" link in place (issue #438). `loading` puts a placeholder in the
+// titlebar for an item whose metadata is still on its way; the label rows need
+// only the index, so they are filled for `globalIndex` when one is given and
+// hidden otherwise. Callers repaint with the real metadata when it lands.
+export function clearMetadataOverlay({ loading = false, globalIndex = null } = {}) {
+  const descriptionText = document.getElementById("descriptionText");
+  if (descriptionText) {
+    descriptionText.innerHTML = "";
+  }
+  const recallContainer = document.getElementById("recallButtonsContainer");
+  if (recallContainer) {
+    recallContainer.innerHTML = "";
+  }
+
+  setDrawerFileInfo(null);
+  if (loading) {
+    const filenameText = document.getElementById("filenameText");
+    if (filenameText) {
+      filenameText.textContent = "Loading\u2026";
+    }
+  }
+
+  if (Number.isFinite(parseInt(globalIndex, 10))) {
+    updateClusterInfo({ globalIndex });
+    updateImageLabel({ globalIndex });
+  } else {
+    hideLabelRows();
   }
 }
 
@@ -188,6 +229,9 @@ function refreshLabelRows() {
 }
 
 function hideLabelRows() {
+  // Drop any image-label fetch still in flight, or it would re-show the row
+  // for an image that is no longer on screen.
+  _imageLabelFetchToken += 1;
   const clusterInfoContainer = document.getElementById("clusterInfoContainer");
   const imageLabelContainer = document.getElementById("imageLabelContainer");
   if (clusterInfoContainer) {
@@ -431,6 +475,62 @@ metadataModal.addEventListener("click", (e) => {
   }
 });
 
+// Briefly swap a copy button's icon for a checkmark to confirm the copy.
+// A second copy within the second restarts the timer; it must not capture the
+// checkmark as the icon to restore.
+const COPIED_CHECK_SVG = `
+  <svg width="18" height="18" viewBox="0 0 18 18">
+    <rect x="2" y="2" width="14" height="14" rx="3" fill="#faea0e" stroke="#222" stroke-width="2"/>
+    <polyline points="5,10 8,13 13,6" fill="none" stroke="#222" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+`;
+const pendingIconRestores = new WeakMap();
+
+function flashCopiedCheckmark(icon) {
+  let pending = pendingIconRestores.get(icon);
+  if (pending) {
+    clearTimeout(pending.timer);
+  } else {
+    pending = { html: icon.innerHTML };
+    pendingIconRestores.set(icon, pending);
+    icon.innerHTML = COPIED_CHECK_SVG;
+  }
+  pending.timer = setTimeout(() => {
+    icon.innerHTML = pending.html;
+    pendingIconRestores.delete(icon);
+  }, 1000);
+}
+
+// The titlebar's copy button copies the path the drawer is displaying
+// (issue #439), not one looked up from a slide element: in grid view that
+// lookup could hit a placeholder tile or a hidden swiper slide, and copy a
+// different path, or an empty one, under the success checkmark.
+function copyDrawerPath(button) {
+  const filepath = document.getElementById("filepathText")?.textContent || "";
+  if (!filepath) {
+    return;
+  }
+  if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+    alert("Clipboard API not available. Please copy manually.");
+    return;
+  }
+  navigator.clipboard
+    .writeText(filepath)
+    .then(() => flashCopiedCheckmark(button))
+    .catch((err) => {
+      alert("Failed to copy text: " + err);
+    });
+}
+
+// Delegated from the document, like the details table's copy icons below,
+// so the handler survives the drawer markup being replaced.
+document.addEventListener("click", (e) => {
+  const button = e.target.closest?.("#copyTextBtn");
+  if (button) {
+    copyDrawerPath(button);
+  }
+});
+
 document.addEventListener("click", (e) => {
   // Check if the click is on the copy icon or its SVG child
   const icon = e.target.closest(".copy-icon");
@@ -446,26 +546,11 @@ document.addEventListener("click", (e) => {
       }
       const text = clone.textContent.trim();
       if (text) {
-        // Save the original SVG/icon HTML
-        const originalIconHTML = icon.innerHTML;
-        // SVG for a checkbox with a checkmark
-        const checkSVG = `
-          <svg width="18" height="18" viewBox="0 0 18 18">
-            <rect x="2" y="2" width="14" height="14" rx="3" fill="#faea0e" stroke="#222" stroke-width="2"/>
-            <polyline points="5,10 8,13 13,6" fill="none" stroke="#222" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        `;
         navigator.clipboard
           .writeText(text)
-          .then(() => {
-            icon.innerHTML = checkSVG;
-            setTimeout(() => {
-              icon.innerHTML = originalIconHTML;
-            }, 1000);
-          })
+          .then(() => flashCopiedCheckmark(icon))
           .catch((e) => {
             console.error("Failed to copy text:", e);
-            // Optionally show an error icon or message here
           });
       }
     }
