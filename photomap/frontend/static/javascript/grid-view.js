@@ -1,6 +1,7 @@
 import { addBookmarkIconToSlide } from "./bookmarks.js";
 import { toggleGridSwiperView } from "./events.js";
 import {
+  clearMetadataOverlay,
   enhanceReferenceImageThumbnails,
   setDrawerFileInfo,
   updateClusterInfo,
@@ -41,6 +42,12 @@ class GridViewManager {
     this.resetInProgress = false; // Guard against concurrent resets
     this.cacheBreaker = Date.now(); // Cache breaker for thumbnail URLs
     this.slideData = {};
+    // Tiles whose metadata fetch failed, so the drawer can say so instead of
+    // showing "Loading..." forever.
+    this.metadataUnavailable = new Set();
+    // Bumped whenever slideData is thrown away; a metadata fetch started under
+    // an older generation is discarded when it lands (see loadBatch).
+    this.metadataGeneration = 0;
     this.GRID_MAX_SCREENS = 6;
 
     // Store event listeners for cleanup
@@ -121,7 +128,7 @@ class GridViewManager {
     }
 
     this.loadedImageIndices = new Set();
-    this.slideData = {};
+    this.discardSlideData();
 
     const geometry = this.calculateGridGeometry();
     this.currentRows = geometry.rows;
@@ -218,6 +225,10 @@ class GridViewManager {
       if (e.detail?.changeType === "deletion" || e.detail?.changeType === "refresh") {
         this.cacheBreaker = Date.now();
       }
+      // The old metadata describes a different image set now. Drop it here as
+      // well as in resetAllSlides, which bails out when grid view is hidden or
+      // a reset is already running.
+      this.discardSlideData();
       await this.resetAllSlides();
     });
 
@@ -369,6 +380,10 @@ class GridViewManager {
     await new Promise(requestAnimationFrame);
     const targetIndex = slideState.getCurrentIndex();
     this.loadedImageIndices.clear();
+    // Every tile is rebuilt and refetched below. Keeping the old entries would
+    // let the drawer describe the wrong image after a deletion shifted the
+    // indices, until the refetch landed.
+    this.discardSlideData();
 
     try {
       if (!this.swiper.destroyed) {
@@ -478,17 +493,26 @@ class GridViewManager {
     // Reverse the array if prepending to maintain visual order
     const loadOrder = append ? indicesToLoad : [...indicesToLoad].reverse();
 
+    const generation = this.metadataGeneration;
     loadOrder.forEach((globalIndex, idx) => {
       // Stagger requests slightly to avoid overwhelming the server
       setTimeout(async () => {
+        let data = null;
         try {
-          const data = await fetchImageByIndex(globalIndex);
-          if (data) {
-            data.globalIndex = globalIndex;
-            this.updateSlideWithMetadata(globalIndex, data);
-          }
+          data = await fetchImageByIndex(globalIndex);
         } catch (error) {
           console.warn(`Failed to load metadata for image ${globalIndex}:`, error);
+        }
+        // Started before an album change or rebuild: it may describe another
+        // image entirely, and the rebuild has requested a fresh copy.
+        if (generation !== this.metadataGeneration) {
+          return;
+        }
+        if (data) {
+          data.globalIndex = globalIndex;
+          this.updateSlideWithMetadata(globalIndex, data);
+        } else {
+          this.markMetadataUnavailable(globalIndex);
         }
       }, idx * 10); // 10ms stagger
     });
@@ -544,6 +568,7 @@ class GridViewManager {
     for (const g of removedGlobalIndices) {
       this.loadedImageIndices.delete(g);
       delete this.slideData[g];
+      this.metadataUnavailable.delete(g);
     }
 
     if (!trimFromEnd) {
@@ -696,6 +721,13 @@ class GridViewManager {
     }
     data.searchIndex = slideState.globalToSearch(globalIndex);
     this.slideData[globalIndex] = data;
+    this.metadataUnavailable.delete(globalIndex);
+
+    // The drawer may be showing "Loading..." for this very tile.
+    if (this.isCurrentTile(globalIndex)) {
+      this.updateMetadataOverlay();
+      updateCurrentImageScore(data);
+    }
 
     // Update the slide element if it still exists in the DOM
     const gridContainer = document.getElementById("gridViewContainer");
@@ -715,6 +747,23 @@ class GridViewManager {
       // type is known. applyVideoOverlay is idempotent.
       applyVideoOverlay(slideEl, data);
     }
+  }
+
+  discardSlideData() {
+    this.slideData = {};
+    this.metadataUnavailable.clear();
+    this.metadataGeneration += 1;
+  }
+
+  markMetadataUnavailable(globalIndex) {
+    this.metadataUnavailable.add(globalIndex);
+    if (this.isCurrentTile(globalIndex)) {
+      this.updateMetadataOverlay();
+    }
+  }
+
+  isCurrentTile(globalIndex) {
+    return state.gridViewActive && slideState.getCurrentSlide()?.globalIndex === globalIndex;
   }
 
   // The metadata behind the tile the drawer is describing, or null while its
@@ -737,9 +786,18 @@ class GridViewManager {
       return;
     }
 
-    const globalIndex = slideState.getCurrentSlide().globalIndex;
+    const { globalIndex, totalCount } = slideState.getCurrentSlide();
     const data = this.slideData[globalIndex];
     if (!data) {
+      // Tiles paint before their metadata arrives. Blank the drawer rather than
+      // leave the previous tile's name and path in it; updateSlideWithMetadata
+      // repaints once the metadata lands (issue #438). An empty album has no
+      // tile to wait for, and a failed fetch has nothing coming.
+      const hasTile = totalCount > 0;
+      clearMetadataOverlay({
+        loading: hasTile && !this.metadataUnavailable.has(globalIndex),
+        globalIndex: hasTile ? globalIndex : null,
+      });
       return;
     }
 

@@ -157,4 +157,39 @@ describe("drawer titlebar file info", () => {
     expect(document.getElementById("filenameText").textContent).toBe("");
     expect(document.getElementById("metadataLink").getAttribute("href")).toBe("#");
   });
+
+  // Issue #438: an empty album used to leave the previous album's path showing.
+  it("blanks the drawer when there is no slide", () => {
+    drawer.updateMetadataOverlay(
+      slideWith({ filename: "a.jpg", filepath: "/p/a.jpg", metadata_url: "m", description: EXIF_TABLE })
+    );
+    drawer.updateMetadataOverlay(null);
+    expect(document.getElementById("filenameText").textContent).toBe("");
+    expect(document.getElementById("filepathText").textContent).toBe("");
+    expect(document.getElementById("metadataLink").getAttribute("href")).toBe("#");
+    expect(document.getElementById("descriptionText").innerHTML).toBe("");
+  });
+
+  it("shows a loading placeholder instead of the previous item's details", () => {
+    drawer.updateMetadataOverlay(
+      slideWith({ filename: "a.jpg", filepath: "/p/a.jpg", metadata_url: "m", description: EXIF_TABLE })
+    );
+    drawer.clearMetadataOverlay({ loading: true, globalIndex: 8 });
+    expect(document.getElementById("filenameText").textContent).toBe("Loading\u2026");
+    expect(document.getElementById("filepathText").textContent).toBe("");
+    expect(document.getElementById("descriptionText").innerHTML).toBe("");
+  });
+
+  // Issue #438: the hidden single swiper must not overwrite grid view's drawer.
+  it("ignores the single swiper while grid view is active", () => {
+    drawer.setDrawerFileInfo({ filename: "grid.jpg", filepath: "/p/grid.jpg" });
+    mockState.gridViewActive = true;
+    try {
+      drawer.updateMetadataOverlay(slideWith({ filename: "single.jpg", filepath: "/p/single.jpg" }));
+      drawer.updateMetadataOverlay(null);
+    } finally {
+      mockState.gridViewActive = false;
+    }
+    expect(document.getElementById("filenameText").textContent).toBe("grid.jpg");
+  });
 });
