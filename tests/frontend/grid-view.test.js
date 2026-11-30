@@ -54,20 +54,23 @@ jest.unstable_mockModule("../../photomap/frontend/static/javascript/events.js", 
 }));
 
 // Mock search.js
+const mockFetchImageByIndex = jest.fn(() =>
+  Promise.resolve({
+    filename: "test.jpg",
+    filepath: "/test/test.jpg",
+    index: 0,
+    total: 10,
+  })
+);
 jest.unstable_mockModule("../../photomap/frontend/static/javascript/search.js", () => ({
-  fetchImageByIndex: jest.fn(() =>
-    Promise.resolve({
-      filename: "test.jpg",
-      filepath: "/test/test.jpg",
-      index: 0,
-      total: 10,
-    })
-  ),
+  fetchImageByIndex: mockFetchImageByIndex,
 }));
 
 // Mock metadata-drawer.js
+const mockClearMetadataOverlay = jest.fn();
 const mockSetDrawerFileInfo = jest.fn();
 jest.unstable_mockModule("../../photomap/frontend/static/javascript/metadata-drawer.js", () => ({
+  clearMetadataOverlay: mockClearMetadataOverlay,
   enhanceReferenceImageThumbnails: jest.fn(),
   setDrawerFileInfo: mockSetDrawerFileInfo,
   updateCurrentImageScore: jest.fn(),
@@ -231,6 +234,112 @@ describe("grid-view.js", () => {
       gridViewManager.updateMetadataOverlay();
 
       expect(mockSetDrawerFileInfo).toHaveBeenCalledWith(data);
+    });
+
+    // Issue #438: the drawer used to keep the previous tile's details.
+    it("blanks the drawer with a loading placeholder while the tile's metadata is in flight", async () => {
+      gridViewManager = await initializeGridSwiper();
+      mockSetDrawerFileInfo.mockClear();
+
+      gridViewManager.updateMetadataOverlay();
+
+      expect(mockClearMetadataOverlay).toHaveBeenCalledWith({ loading: true, globalIndex: 0 });
+      expect(mockSetDrawerFileInfo).not.toHaveBeenCalled();
+    });
+
+    it("blanks without a placeholder for an empty album", async () => {
+      gridViewManager = await initializeGridSwiper();
+      mockSlideState.getCurrentSlide.mockReturnValueOnce({ globalIndex: 0, totalCount: 0, isSearchMode: false });
+
+      gridViewManager.updateMetadataOverlay();
+
+      expect(mockClearMetadataOverlay).toHaveBeenCalledWith({ loading: false, globalIndex: null });
+    });
+
+    it("drops the placeholder once the tile's fetch has failed", async () => {
+      gridViewManager = await initializeGridSwiper();
+
+      gridViewManager.loadedImageIndices.add(0);
+      gridViewManager.markMetadataUnavailable(0);
+
+      expect(mockClearMetadataOverlay).toHaveBeenLastCalledWith({ loading: false, globalIndex: 0 });
+    });
+
+    it("ignores a failed fetch for a tile trimmed out of the grid", async () => {
+      gridViewManager = await initializeGridSwiper();
+      gridViewManager.loadedImageIndices.delete(0);
+
+      gridViewManager.markMetadataUnavailable(0);
+
+      expect(gridViewManager.metadataUnavailable.has(0)).toBe(false);
+    });
+
+    it("repaints the drawer when seeking to a tile already in the grid", async () => {
+      gridViewManager = await initializeGridSwiper();
+      gridViewManager.gridInitialized = true;
+      const data = { filename: "b.jpg", filepath: "/p/b.jpg", description: "" };
+      gridViewManager.slideData[3] = data;
+      const slideEl = document.createElement("div");
+      slideEl.className = "swiper-slide";
+      slideEl.dataset.globalIndex = "3";
+      document.getElementById("gridViewContainer").appendChild(slideEl);
+      mockSwiperInstance.slides = [slideEl];
+      mockSlideState.getCurrentSlide.mockReturnValue({ globalIndex: 3, totalCount: 10, isSearchMode: false });
+      mockSetDrawerFileInfo.mockClear();
+
+      try {
+        window.dispatchEvent(new CustomEvent("seekToSlideIndex", { detail: { globalIndex: 3, isSearchMode: false } }));
+        expect(mockSetDrawerFileInfo).toHaveBeenCalledWith(data);
+      } finally {
+        mockSlideState.getCurrentSlide.mockReturnValue({
+          globalIndex: 0,
+          searchIndex: null,
+          totalCount: 10,
+          isSearchMode: false,
+        });
+      }
+    });
+
+    it("repaints the drawer when the selected tile's metadata lands", async () => {
+      gridViewManager = await initializeGridSwiper();
+      const data = { filename: "late.jpg", filepath: "/p/late.jpg", description: "" };
+      mockSetDrawerFileInfo.mockClear();
+
+      gridViewManager.updateSlideWithMetadata(0, data);
+
+      expect(mockSetDrawerFileInfo).toHaveBeenCalledWith(data);
+    });
+
+    it("leaves the drawer alone when another tile's metadata lands", async () => {
+      gridViewManager = await initializeGridSwiper();
+      mockSetDrawerFileInfo.mockClear();
+
+      gridViewManager.updateSlideWithMetadata(5, { filename: "other.jpg", description: "" });
+
+      expect(mockSetDrawerFileInfo).not.toHaveBeenCalled();
+    });
+
+    it("discards metadata fetched before an album change", async () => {
+      jest.useFakeTimers();
+      try {
+        gridViewManager = await initializeGridSwiper();
+        mockSlideState.indexToGlobal.mockImplementation((i) => (i < 3 ? i : null));
+        let resolveFetch;
+        mockFetchImageByIndex.mockImplementationOnce(() => new Promise((r) => (resolveFetch = r)));
+        gridViewManager.loadedImageIndices.clear();
+        await gridViewManager.loadBatch(0, true);
+        jest.advanceTimersByTime(0);
+
+        gridViewManager.discardSlideData();
+        resolveFetch({ filename: "old-album.jpg", description: "" });
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(gridViewManager.slideData[0]).toBeUndefined();
+      } finally {
+        mockSlideState.indexToGlobal.mockImplementation((i) => i);
+        jest.useRealTimers();
+      }
     });
   });
 

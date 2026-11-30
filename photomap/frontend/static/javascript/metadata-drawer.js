@@ -76,7 +76,17 @@ export function toggleMetadataOverlay() {
 
 // Update banner with current slide's metadata
 export function updateMetadataOverlay(slide) {
+  // In grid view the drawer belongs to GridViewManager.updateMetadataOverlay.
+  // The single swiper stays alive (hidden) underneath and still rebuilds on
+  // album changes, so without this its slideChange handlers would overwrite
+  // the drawer with whatever its own buffer is showing (issue #438).
+  if (state.gridViewActive) {
+    return;
+  }
   if (!slide) {
+    // Nothing on screen (an empty album, or no slides yet): blank the drawer
+    // rather than leave it describing the previous album's image.
+    clearMetadataOverlay();
     return;
   }
 
@@ -125,6 +135,37 @@ export function setDrawerFileInfo(data) {
   const metadataLink = document.getElementById("metadataLink");
   if (metadataLink) {
     metadataLink.href = data?.metadata_url || "#";
+  }
+}
+
+// Empty the drawer instead of leaving the previous item's name, path, details
+// and "{ }" link in place (issue #438). `loading` puts a placeholder in the
+// titlebar for an item whose metadata is still on its way; the label rows need
+// only the index, so they are filled for `globalIndex` when one is given and
+// hidden otherwise. Callers repaint with the real metadata when it lands.
+export function clearMetadataOverlay({ loading = false, globalIndex = null } = {}) {
+  const descriptionText = document.getElementById("descriptionText");
+  if (descriptionText) {
+    descriptionText.innerHTML = "";
+  }
+  const recallContainer = document.getElementById("recallButtonsContainer");
+  if (recallContainer) {
+    recallContainer.innerHTML = "";
+  }
+
+  setDrawerFileInfo(null);
+  if (loading) {
+    const filenameText = document.getElementById("filenameText");
+    if (filenameText) {
+      filenameText.textContent = "Loading\u2026";
+    }
+  }
+
+  if (Number.isFinite(parseInt(globalIndex, 10))) {
+    updateClusterInfo({ globalIndex });
+    updateImageLabel({ globalIndex });
+  } else {
+    hideLabelRows();
   }
 }
 
@@ -188,6 +229,9 @@ function refreshLabelRows() {
 }
 
 function hideLabelRows() {
+  // Drop any image-label fetch still in flight, or it would re-show the row
+  // for an image that is no longer on screen.
+  _imageLabelFetchToken += 1;
   const clusterInfoContainer = document.getElementById("clusterInfoContainer");
   const imageLabelContainer = document.getElementById("imageLabelContainer");
   if (clusterInfoContainer) {

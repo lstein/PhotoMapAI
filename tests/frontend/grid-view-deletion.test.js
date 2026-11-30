@@ -55,7 +55,9 @@ jest.unstable_mockModule("../../photomap/frontend/static/javascript/search.js", 
 }));
 
 // Mock metadata-drawer.js
+const mockClearMetadataOverlay = jest.fn();
 jest.unstable_mockModule("../../photomap/frontend/static/javascript/metadata-drawer.js", () => ({
+  clearMetadataOverlay: mockClearMetadataOverlay,
   enhanceReferenceImageThumbnails: jest.fn(),
   setDrawerFileInfo: jest.fn(),
   updateCurrentImageScore: jest.fn(),
