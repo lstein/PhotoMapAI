@@ -2676,7 +2676,12 @@ def print_cuda_message():
     if os.environ.get("PHOTOMAP_CUDA_GRIPE"):
         return
     if torch.cuda.is_available():
-        logger.info("CUDA detected. Using GPU acceleration for indexing.")
+        # ROCm builds of PyTorch drive AMD GPUs through the torch.cuda API, so
+        # is_available() is True there too; torch.version.hip tells them apart.
+        if getattr(torch.version, "hip", None):
+            logger.info("ROCm (AMD GPU) detected. Using GPU acceleration for indexing.")
+        else:
+            logger.info("CUDA detected. Using GPU acceleration for indexing.")
     else:
         logger.info("CUDA not detected. Using CPU for indexing.")
     os.environ["PHOTOMAP_CUDA_GRIPE"] = "true"
