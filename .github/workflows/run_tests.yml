@@ -3,6 +3,7 @@ name: Run Pytest
 on:
   pull_request:
     branches: [ master, main ]
+  merge_group:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
