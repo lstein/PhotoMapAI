@@ -6,6 +6,7 @@ Returns an HTML representation of the EXIF data.
 """
 
 import html
+import math
 import threading
 from collections import OrderedDict
 from logging import getLogger
@@ -268,6 +269,27 @@ def _exif_rows(metadata: dict) -> list[tuple[str, str]]:
     return rows
 
 
+def _format_exposure_time(value) -> str:
+    """Shutter speed the way cameras show it: ``1/250s`` for fast speeds, ``0.8s`` otherwise.
+
+    The ``1/N`` form is only used when ``1/value`` is (close to) a whole number
+    or the speed is fast enough that rounding is invisible; rounding 0.8 s to
+    ``1/1s`` or 0.6 s to ``1/2s`` would misreport the exposure.
+    """
+    if not isinstance(value, int | float) or isinstance(value, bool):
+        return f"{value}s"
+    if 0 < value < 1:
+        reciprocal = 1 / value
+        if math.isfinite(reciprocal):
+            nearest = round(reciprocal)
+            if reciprocal >= 4 or abs(reciprocal - nearest) <= 0.05 * reciprocal:
+                return f"1/{nearest}s"
+        return f"{value:.2g}s"
+    if isinstance(value, float):
+        return f"{round(value, 1):g}s"
+    return f"{value}s"
+
+
 def _format_field_value(field_name: str, value) -> str:
     """Format specific EXIF field values for better readability."""
 
@@ -276,21 +298,19 @@ def _format_field_value(field_name: str, value) -> str:
 
     # Handle specific field formatting
     if field_name == "ExposureTime":
-        if isinstance(value, int | float) and value < 1:
-            return f"1/{int(1/value)}s"
-        return f"{value}s"
+        return _format_exposure_time(value)
 
     elif field_name == "FNumber":
-        return f"f/{value}"
+        return f"f/{round(value, 1):g}" if isinstance(value, float) else f"f/{value}"
 
     elif field_name == "FocalLength":
-        return f"{value}mm"
+        return f"{round(value, 1):g}mm" if isinstance(value, float) else f"{value}mm"
 
     elif field_name in ["GPSLatitudeDecimal", "GPSLongitudeDecimal"]:
         return f"{value:.6f}°"
 
     elif field_name == "GPSAltitude":
-        return f"{value}m"
+        return f"{value:.1f}m" if isinstance(value, float) else f"{value}m"
 
     elif field_name == "Flash":
         # Flash values are bit flags, provide readable interpretation

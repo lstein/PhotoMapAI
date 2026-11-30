@@ -135,6 +135,49 @@ class TestExifRowMerging:
         assert "<th>Exposure</th><td>f/2.8 · 1/250s · ISO 200 · 50mm</td>" in result.description
         assert result.description.count("<tr>") == 1
 
+    def test_extracted_float_exposure_settings_read_cleanly(self, clear_invokeai_config):
+        # What extraction now stores for IFDRational values (#437).
+        metadata = {"FNumber": 2.8, "ExposureTime": 1 / 60, "ISOSpeedRatings": 100, "FocalLength": 50.0}
+        result = format_metadata(_filepath(), metadata, 0, 1)
+        assert "<th>Exposure</th><td>f/2.8 · 1/60s · ISO 100 · 50mm</td>" in result.description
+
+    @pytest.mark.parametrize(
+        ("exposure", "shown"),
+        [
+            (0.8, "0.8s"),
+            (0.6, "0.6s"),
+            (10 / 13, "0.77s"),
+            (0.5, "1/2s"),
+            (1 / 3, "1/3s"),
+            (1 / 600, "1/600s"),
+            (0.3, "0.3s"),
+            (2.5, "2.5s"),
+            (30, "30s"),
+        ],
+    )
+    def test_exposure_time_is_never_misrounded(self, clear_invokeai_config, exposure, shown):
+        result = format_metadata(_filepath(), {"ExposureTime": exposure}, 0, 1)
+        assert f"<th>Exposure</th><td>{shown}</td>" in result.description
+
+    def test_long_rational_focal_length_is_rounded(self, clear_invokeai_config):
+        result = format_metadata(_filepath(), {"FocalLength": 173 / 32, "FNumber": 2.79999}, 0, 1)
+        assert "<th>Exposure</th><td>f/2.8 · 5.4mm</td>" in result.description
+
+    def test_zero_exposure_time_does_not_crash(self, clear_invokeai_config):
+        result = format_metadata(_filepath(), {"ExposureTime": 0.0}, 0, 1)
+        assert "<th>Exposure</th><td>0s</td>" in result.description
+
+    def test_gps_altitude_and_time_rendered(self, clear_invokeai_config):
+        metadata = {
+            "GPSLatitudeDecimal": 40.5,
+            "GPSLongitudeDecimal": -74.01,
+            "GPSAltitude": 123.4,
+            "GPSTimeStamp": "14:05:09",
+        }
+        result = format_metadata(_filepath(), metadata, 0, 1)
+        assert "123.4m" in result.description
+        assert "<th>GPS Time</th><td>14:05:09</td>" in result.description
+
     def test_identical_datetime_is_not_repeated(self, clear_invokeai_config):
         stamp = "2021:08:28 13:40:19"
         result = format_metadata(_filepath(), {"DateTimeOriginal": stamp, "DateTime": stamp}, 0, 1)
