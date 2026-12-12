@@ -472,6 +472,7 @@ describe("the seam with fullscreen handling", () => {
       fetchJson: jest.fn(),
       hideSpinner: jest.fn(),
       showSpinner: jest.fn(),
+      showToast: jest.fn(),
       setCheckmarkOnIcon: jest.fn(),
     }));
     const { initializeControlPanel } = await import("../../photomap/frontend/static/javascript/control-panel.js");

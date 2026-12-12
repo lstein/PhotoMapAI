@@ -32,6 +32,20 @@
   touch-action: pinch-zoom;
 }
 
+/* No long-press image menu on the full-screen slide. On iPad, Safari anchors
+   that menu's "Share…" popover to the pressed element, and this <img> fills
+   the screen (object-fit: contain sizes the picture, not the box), so the
+   popover has nowhere to go and collapses to a filename with no actions. The
+   Control panel's Share button replaces it, and its share sheet carries the
+   menu's Save Image and Copy too. Grid tiles keep the menu: they are small
+   enough for the popover to fit.
+   Safari only (html.ios-safari, set by control-panel.js once Share has
+   replaced Download): Chrome on iOS runs the same engine and would obey this
+   too, but its own menu works and has Open Image in New Tab. */
+html.ios-safari #singleSwiper .swiper-slide img {
+  -webkit-touch-callout: none;
+}
+
 .swiper-scrollbar {
   background: rgba(255, 255, 255, 0.15);
   height: 10px !important;
