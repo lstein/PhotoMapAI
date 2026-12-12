@@ -48,6 +48,76 @@
   height: 18px;
 }
 
+/* Favourites star on a single-view slide, in the top-left corner of the
+   picture. The <img> fills the viewport and is object-fit: contain, so the
+   picture is centred in it at the size below; bookmarks.js supplies
+   --media-aspect (width / height) once the image has loaded. The star keeps
+   clear of the collapsed top sheet's peek strip, which covers the top of a
+   picture that fills the screen's height, and of the metadata drawer's 20px
+   handle on the screen's left edge, beside a picture that fills its width. */
+.slide-star {
+  --slide-w: 100vw;
+  --slide-h: var(--visible-viewport-height, 100dvh);
+  --media-w: min(var(--slide-w), calc(var(--slide-h) * var(--media-aspect, 1)));
+  --media-h: min(var(--slide-h), calc(var(--slide-w) / var(--media-aspect, 1)));
+  position: absolute;
+  left: max(calc((var(--slide-w) - var(--media-w)) / 2 + 8px), 26px);
+  top: max(calc((var(--slide-h) - var(--media-h)) / 2 + 8px), calc(var(--top-sheet-peek, 0px) + 6px));
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.6;
+  transition:
+    opacity 0.2s,
+    background 0.2s;
+  z-index: 100;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Shown once bookmarks.js knows the picture's shape. display, never an
+   explicit visibility: visible, which would show through (and stay clickable
+   in) the swiper while swiper.js hides it with visibility: hidden to rebuild
+   its slides. */
+.slide-star.placed {
+  display: flex;
+}
+
+.slide-star:hover {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.slide-star.bookmarked {
+  opacity: 1;
+}
+
+.slide-star svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* A pinch-zoomed picture no longer has its corner where the star is, and a
+   video playing in place covers the still the star belongs to. Same
+   specificity as .placed and later in the file, so these win. */
+.swiper-slide-zoomed > .slide-star,
+.video-playing-slide > .slide-star {
+  display: none;
+}
+
+/* Fullscreen shows the picture alone, as it did when the star lived in the
+   album badge (hidden in fullscreen). Fullscreen selectors go inside :is():
+   in a plain list one unknown pseudo-class drops the whole rule (#442). */
+:is(:fullscreen, :-webkit-full-screen) .slide-star {
+  display: none;
+}
+
 /* Bookmark menu button in search panel */
 .bookmark-icon-container {
   display: flex;

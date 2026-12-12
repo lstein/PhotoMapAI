@@ -8,7 +8,6 @@ const mockScoreDisplay = {
   showCluster: jest.fn(),
   showSearchScore: jest.fn(),
   showIndex: jest.fn(),
-  setBookmarkStatus: jest.fn(),
 };
 
 jest.unstable_mockModule("../../photomap/frontend/static/javascript/score-display.js", () => ({
@@ -108,7 +107,7 @@ describe("album badge click routing", () => {
           <button id="albumReindexBtn"></button>
           <select id="albumBadgeSelect" class="album-select"></select>
         </div>
-        <span id="scoreText"><svg class="score-star"></svg> 1/5</span>
+        <span id="scoreText">1/5</span>
       </div>`;
     ({ seekSlider } = await import("../../photomap/frontend/static/javascript/seek-slider.js"));
     seekSlider.scoreDisplayElement = document.getElementById("fixedScoreDisplay");
@@ -126,11 +125,6 @@ describe("album badge click routing", () => {
   it("clicking inside the album row does not toggle the slider", () => {
     click(document.getElementById("albumReindexBtn"));
     click(document.getElementById("albumBadgeSelect"));
-    expect(seekSlider.toggleSlider).not.toHaveBeenCalled();
-  });
-
-  it("clicking the bookmark star does not toggle the slider", () => {
-    click(document.querySelector(".score-star"));
     expect(seekSlider.toggleSlider).not.toHaveBeenCalled();
   });
 });

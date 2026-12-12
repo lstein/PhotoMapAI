@@ -25,7 +25,7 @@ jest.unstable_mockModule("../../photomap/frontend/static/javascript/mobile-sheet
   SHEET_EXPANDED: "expanded",
 }));
 jest.unstable_mockModule("../../photomap/frontend/static/javascript/score-display.js", () => ({
-  scoreDisplay: { setToggleBookmarkCallback: jest.fn(), setBookmarkStatus: jest.fn(), refreshDisplay: jest.fn() },
+  scoreDisplay: {},
 }));
 jest.unstable_mockModule("../../photomap/frontend/static/javascript/bookmarks.js", () => ({
   bookmarkManager: { isBookmarked: jest.fn(() => false) },

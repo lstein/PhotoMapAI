@@ -1,6 +1,7 @@
 // swiper.js
 // This file initializes the Swiper instance and manages slide transitions.
 import { albumManager } from "./album-manager.js";
+import { addSlideStar } from "./bookmarks.js";
 import { toggleGridSwiperView } from "./events.js";
 import { updateMetadataOverlay } from "./metadata-drawer.js";
 import { fetchImageByIndex } from "./search.js";
@@ -648,6 +649,10 @@ class SwiperManager {
       // seekToSlideIndex, and a badge added by a separate pass would be
       // missing on all of those paths.
       applyVideoOverlay(slide, data);
+
+      // The favourites star, in the picture's top-left corner. After the
+      // dataset is filled in: it reads the slide's index from there.
+      addSlideStar(slide);
 
       // Attach double-tap/double-click handler immediately
       this.attachDoubleTapHandler(slide);
