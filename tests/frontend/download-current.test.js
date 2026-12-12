@@ -17,6 +17,7 @@ jest.unstable_mockModule("../../photomap/frontend/static/javascript/utils.js", (
   hideSpinner: jest.fn(),
   setCheckmarkOnIcon: jest.fn(),
   showSpinner: jest.fn(),
+  showToast: jest.fn(),
 }));
 jest.unstable_mockModule("../../photomap/frontend/static/javascript/state.js", () => ({
   state: { album: "my album", swiper: null, single_swiper: null },

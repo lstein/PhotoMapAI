@@ -3,9 +3,17 @@
 import { downloadItem } from "./download.js";
 import { deleteImage, getIndexMetadata } from "./index.js";
 import { initializePanelAnchor, syncPanelAnchor } from "./panel-anchor.js";
+import {
+  isIosSafari,
+  ShareNeedsTapError,
+  shareItem,
+  shareReplacesDownload,
+  ShareTooLargeError,
+  ShareUnsupportedError,
+} from "./share.js";
 import { getCurrentFilepath, getCurrentSlideIndex } from "./slide-state.js";
 import { persistSettings, state } from "./state.js";
-import { errorDetail, hideSpinner, showSpinner } from "./utils.js";
+import { errorDetail, hideSpinner, showSpinner, showToast } from "./utils.js";
 
 // Cache DOM elements
 let elements = {};
@@ -15,6 +23,7 @@ function cacheElements() {
     fullscreenBtn: document.getElementById("fullscreenBtn"),
     deleteCurrentFileBtn: document.getElementById("deleteCurrentFileBtn"),
     downloadCurrentFileBtn: document.getElementById("downloadCurrentFileBtn"),
+    shareCurrentFileBtn: document.getElementById("shareCurrentFileBtn"),
     controlPanel: document.getElementById("controlPanel"),
     searchPanel: document.getElementById("searchPanel"),
     scoreDisplay: document.getElementById("fixedScoreDisplay"),
@@ -147,6 +156,83 @@ async function handleDownloadCurrentFile() {
   }
 }
 
+// One share at a time: a second tap while the file is still downloading would
+// start a second fetch and then a second share sheet, which Safari rejects.
+let shareInFlight = false;
+
+/**
+ * Share the current slide through the system share sheet. Like Download, it
+ * acts on getCurrentSlideIndex(), so it serves the swiper and the grid alike.
+ */
+async function handleShareCurrentFile() {
+  if (shareInFlight) {
+    return;
+  }
+  const [globalIndex] = getCurrentSlideIndex();
+  if (globalIndex === -1) {
+    alert("No image selected to share.");
+    return;
+  }
+
+  shareInFlight = true;
+  // The spinner is for the download only. It must be gone before the share
+  // sheet opens, so it is hidden as soon as the file is ready — shareItem
+  // resolves only when the sheet closes. Hidden exactly once: the spinner is
+  // reference-counted, and a second hide after the sheet closes would take
+  // down one shown meanwhile by someone else (a grid rebuild on rotation).
+  let spinnerUp = true;
+  const dropSpinner = () => {
+    if (spinnerUp) {
+      spinnerUp = false;
+      hideSpinner();
+    }
+  };
+  showSpinner();
+  try {
+    await shareItem(globalIndex, { onReady: dropSpinner });
+  } catch (error) {
+    if (error instanceof ShareNeedsTapError) {
+      showToast("Your image is ready. Tap Share again to send it.", { duration: 8000 });
+    } else if (error instanceof ShareTooLargeError || error instanceof ShareUnsupportedError) {
+      // Share has taken Download's place on this device, so the file must
+      // still be saveable: save it instead.
+      const why = error instanceof ShareTooLargeError ? "is too large to share" : "cannot be shared";
+      showToast(`This file ${why} from the browser, so it is being saved instead.`, { duration: 8000 });
+      await downloadItem(globalIndex).catch((e) => {
+        showToast(`Download failed: ${errorDetail(e)}`, { level: "error", duration: 8000 });
+        console.error("Download fallback failed:", e);
+      });
+    } else {
+      showToast(`Share failed: ${errorDetail(error)}`, { level: "error", duration: 8000 });
+      console.error("Share failed:", error);
+    }
+  } finally {
+    dropSpinner();
+    shareInFlight = false;
+  }
+}
+
+/**
+ * Show Share in Download's place where the share sheet is the better tool
+ * (see shareReplacesDownload). Decided once at start-up: the capabilities it
+ * reads do not change during a session.
+ */
+function chooseDownloadOrShare() {
+  const shareContainer = document.getElementById("shareCurrentFileContainer");
+  if (!shareContainer || !elements.shareCurrentFileBtn || !shareReplacesDownload()) {
+    return;
+  }
+  const downloadContainer = elements.downloadCurrentFileBtn?.closest(".control-icon-container");
+  if (downloadContainer) {
+    downloadContainer.style.display = "none";
+  }
+  shareContainer.style.display = "";
+  // With the button in place, Safari's own long-press menu on the slide can
+  // go: its Share popover collapses to a filename on iPad (see swiper.css).
+  // Only Safari's — other iOS browsers draw a working menu of their own.
+  document.documentElement.classList.toggle("ios-safari", isIosSafari());
+}
+
 async function handleDeleteCurrentFile() {
   const [globalIndex] = getCurrentSlideIndex();
   const currentFilepath = await getCurrentFilepath();
@@ -267,6 +353,10 @@ function setupControlPanelEventListeners() {
     elements.downloadCurrentFileBtn.addEventListener("click", handleDownloadCurrentFile);
   }
 
+  if (elements.shareCurrentFileBtn) {
+    elements.shareCurrentFileBtn.addEventListener("click", handleShareCurrentFile);
+  }
+
   if (elements.deleteCurrentFileBtn) {
     elements.deleteCurrentFileBtn.addEventListener("click", handleDeleteCurrentFile);
   }
@@ -293,6 +383,7 @@ function setupControlPanelEventListeners() {
 // Initialize control panel
 export function initializeControlPanel() {
   cacheElements();
+  chooseDownloadOrShare();
   setupControlPanelEventListeners();
   // Every bottom-anchored element that a stranded layout viewport carries off
   // the screen with it. The score display is not one: it hangs off the *top*

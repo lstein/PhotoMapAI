@@ -33,6 +33,7 @@ jest.unstable_mockModule("../../photomap/frontend/static/javascript/utils.js", (
   fetchJson: jest.fn(),
   hideSpinner: jest.fn(),
   showSpinner: jest.fn(),
+  showToast: jest.fn(),
   setCheckmarkOnIcon: jest.fn(),
 }));
 

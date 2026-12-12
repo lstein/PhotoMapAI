@@ -71,6 +71,29 @@
       </button>
       <div class="button-label">Download</div>
     </div>
+    <!-- Takes Download's place on touch devices that can share files (see
+         shareReplacesDownload in share.js); hidden until control-panel.js
+         decides. The share sheet there already offers Save Image / Save to
+         Files, and the panel has no room for both. -->
+    <div class="control-icon-container" id="shareCurrentFileContainer" style="display: none">
+      <button id="shareCurrentFileBtn" title="Share image">
+        <svg
+          width="32"
+          height="32"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#fff"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M8 10H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2" />
+          <polyline points="8 6 12 2 16 6" />
+          <line x1="12" y1="2" x2="12" y2="15" />
+        </svg>
+      </button>
+      <div class="button-label">Share</div>
+    </div>
     <div class="control-icon-container">
       <button id="fullscreenBtn" title="Fullscreen">
         <svg width="32" height="32" viewBox="0 0 24 24" fill="#fff">
