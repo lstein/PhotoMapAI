@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.unstable_mockModule("../../photomap/frontend/static/javascript/score-display.js", () => ({
-  scoreDisplay: { showIndex: jest.fn(), setBookmarkStatus: jest.fn() },
+  scoreDisplay: { showIndex: jest.fn() },
 }));
 jest.unstable_mockModule("../../photomap/frontend/static/javascript/back-stack.js", () => ({
   backStack: { markNextAsJump: jest.fn() },

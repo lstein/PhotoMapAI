@@ -1,6 +1,5 @@
 // overlay.js
 // This file manages the overlay functionality, including showing and hiding overlays during slide transitions.
-import { bookmarkManager } from "./bookmarks.js";
 import { scoreDisplay } from "./score-display.js";
 import { slideState } from "./slide-state.js";
 import { state, setShowMetadataFields } from "./state.js";
@@ -26,15 +25,6 @@ import {
 import { enhanceReferenceImageThumbnails, registerReferenceThumbnailClickHandler } from "./reference-thumbnails.js";
 
 export { enhanceReferenceImageThumbnails };
-
-// Set up the bookmark toggle callback for the star icon
-scoreDisplay.setToggleBookmarkCallback((globalIndex) => {
-  bookmarkManager.toggleBookmark(globalIndex);
-  // Update the star display after toggling
-  const isBookmarked = bookmarkManager.isBookmarked(globalIndex);
-  scoreDisplay.setBookmarkStatus(globalIndex, isBookmarked);
-  scoreDisplay.refreshDisplay();
-});
 
 // In the phone layout the drawer's contents are the bottom sheet's details
 // stop (mobile-sheets.js), so opening and closing the drawer means moving the
@@ -393,10 +383,6 @@ export async function updateCurrentImageScore(metadata) {
   const globalIndex = parseInt(metadata.globalIndex, 10);
   const globalTotal = parseInt(metadata.total, 10);
   const searchIndex = parseInt(metadata.searchIndex, 10);
-
-  // Update bookmark status for the star display
-  const isBookmarked = bookmarkManager.isBookmarked(globalIndex);
-  scoreDisplay.setBookmarkStatus(globalIndex, isBookmarked);
 
   if (slideState.searchResults.length === 0) {
     scoreDisplay.showIndex(globalIndex, globalTotal);

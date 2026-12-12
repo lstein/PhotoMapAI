@@ -39,56 +39,20 @@ describe("score-display.js", () => {
       expect(scoreDisplayInstance.scoreText).toBe(document.getElementById("scoreText"));
       expect(scoreDisplayInstance.isVisible).toBe(false);
       expect(scoreDisplayInstance.opacity).toBe(0.85);
-      expect(scoreDisplayInstance.currentGlobalIndex).toBe(null);
-      expect(scoreDisplayInstance.isBookmarked).toBe(false);
-    });
-  });
-
-  describe("setBookmarkStatus", () => {
-    it("should set the global index and bookmark status", () => {
-      scoreDisplayInstance.setBookmarkStatus(5, true);
-
-      expect(scoreDisplayInstance.currentGlobalIndex).toBe(5);
-      expect(scoreDisplayInstance.isBookmarked).toBe(true);
-    });
-
-    it("should update bookmark status to false", () => {
-      scoreDisplayInstance.setBookmarkStatus(10, false);
-
-      expect(scoreDisplayInstance.currentGlobalIndex).toBe(10);
-      expect(scoreDisplayInstance.isBookmarked).toBe(false);
-    });
-  });
-
-  describe("getStarHtml", () => {
-    it("should return filled star when bookmarked", () => {
-      scoreDisplayInstance.setBookmarkStatus(1, true);
-
-      const starHtml = scoreDisplayInstance.getStarHtml();
-      expect(starHtml).toContain('fill="#ffc107"');
-    });
-
-    it("should return empty star when not bookmarked", () => {
-      scoreDisplayInstance.setBookmarkStatus(1, false);
-
-      const starHtml = scoreDisplayInstance.getStarHtml();
-      expect(starHtml).toContain('fill="none"');
     });
   });
 
   describe("showSearchScore", () => {
-    it("should display score with correct format including star", () => {
-      scoreDisplayInstance.setBookmarkStatus(1, false);
+    it("should display score with correct format", () => {
       scoreDisplayInstance.showSearchScore(0.8567);
 
       expect(scoreDisplayInstance.scoreText.innerHTML).toContain("score=0.8567");
-      expect(scoreDisplayInstance.scoreText.innerHTML).toContain("score-star");
+      expect(scoreDisplayInstance.scoreText.querySelector("svg")).toBeNull();
       expect(scoreDisplayInstance.scoreElement.style.display).toBe("flex");
       expect(scoreDisplayInstance.isVisible).toBe(true);
     });
 
     it("should display score with index and total in new format", () => {
-      scoreDisplayInstance.setBookmarkStatus(1, false);
       scoreDisplayInstance.showSearchScore(0.5, 2, 10); // 0-based index 2 displays as 3
 
       expect(scoreDisplayInstance.scoreText.innerHTML).toContain("3/10 (score=0.5000)");
@@ -119,22 +83,14 @@ describe("score-display.js", () => {
       expect(scoreDisplayInstance.scoreElement.style.backgroundColor).toBe("rgba(0, 0, 0, 0.85)");
       expect(scoreDisplayInstance.scoreElement.style.color).toBe("rgb(255, 255, 255)");
     });
-
-    it("should show filled star when bookmarked", () => {
-      scoreDisplayInstance.setBookmarkStatus(1, true);
-      scoreDisplayInstance.showSearchScore(0.5, 3, 10);
-
-      expect(scoreDisplayInstance.scoreText.innerHTML).toContain('fill="#ffc107"');
-    });
   });
 
   describe("showIndex", () => {
-    it("should display slide index correctly with star", () => {
-      scoreDisplayInstance.setBookmarkStatus(5, false);
+    it("should display slide index correctly with no star", () => {
       scoreDisplayInstance.showIndex(5, 20);
 
       expect(scoreDisplayInstance.scoreText.innerHTML).toContain("6/20");
-      expect(scoreDisplayInstance.scoreText.innerHTML).toContain("score-star");
+      expect(scoreDisplayInstance.scoreText.querySelector("svg")).toBeNull();
       expect(scoreDisplayInstance.isVisible).toBe(true);
     });
 
@@ -151,40 +107,29 @@ describe("score-display.js", () => {
     });
 
     it("should display for zero index", () => {
-      scoreDisplayInstance.setBookmarkStatus(0, false);
       scoreDisplayInstance.showIndex(0, 10);
 
       expect(scoreDisplayInstance.scoreText.innerHTML).toContain("1/10");
       expect(scoreDisplayInstance.isVisible).toBe(true);
     });
-
-    it("should show filled star when bookmarked", () => {
-      scoreDisplayInstance.setBookmarkStatus(5, true);
-      scoreDisplayInstance.showIndex(5, 20);
-
-      expect(scoreDisplayInstance.scoreText.innerHTML).toContain('fill="#ffc107"');
-    });
   });
 
   describe("showCluster", () => {
-    it("should display cluster information with star", () => {
-      scoreDisplayInstance.setBookmarkStatus(1, false);
+    it("should display cluster information with no star", () => {
       scoreDisplayInstance.showCluster(3, "#ff0000");
 
       expect(scoreDisplayInstance.scoreText.innerHTML).toContain("Cluster 3");
-      expect(scoreDisplayInstance.scoreText.innerHTML).toContain("score-star");
+      expect(scoreDisplayInstance.scoreText.querySelector("svg")).toBeNull();
       expect(scoreDisplayInstance.isVisible).toBe(true);
     });
 
     it("should display cluster with index and total in new format", () => {
-      scoreDisplayInstance.setBookmarkStatus(1, false);
       scoreDisplayInstance.showCluster(2, "#00ff00", 4, 15); // 0-based index 4 displays as 5
 
       expect(scoreDisplayInstance.scoreText.innerHTML).toContain("5/15 (Cluster 2)");
     });
 
     it("should display unclustered text for unclustered images", () => {
-      scoreDisplayInstance.setBookmarkStatus(1, false);
       scoreDisplayInstance.showCluster("unclustered", "#808080");
 
       expect(scoreDisplayInstance.scoreText.innerHTML).toContain("unclustered images");
@@ -218,13 +163,6 @@ describe("score-display.js", () => {
       scoreDisplayInstance.showCluster(null, "#ff0000");
 
       expect(scoreDisplayInstance.isVisible).toBe(false);
-    });
-
-    it("should show filled star when bookmarked", () => {
-      scoreDisplayInstance.setBookmarkStatus(1, true);
-      scoreDisplayInstance.showCluster(3, "#ff0000", 4, 15); // 0-based index
-
-      expect(scoreDisplayInstance.scoreText.innerHTML).toContain('fill="#ffc107"');
     });
   });
 
