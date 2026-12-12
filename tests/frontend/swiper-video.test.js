@@ -26,6 +26,7 @@ jest.unstable_mockModule("../../photomap/frontend/static/javascript/control-pane
 
 jest.unstable_mockModule("../../photomap/frontend/static/javascript/bookmarks.js", () => ({
   addBookmarkIconToSlide: jest.fn(),
+  addSlideStar: jest.fn(),
   toggleCurrentBookmark: jest.fn(),
   updateAllBookmarkIcons: jest.fn(),
   bookmarkManager: {

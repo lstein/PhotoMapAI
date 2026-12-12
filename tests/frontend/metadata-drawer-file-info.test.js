@@ -79,9 +79,6 @@ jest.unstable_mockModule(`${JS}/bookmarks.js`, () => ({
 }));
 
 const mockScoreDisplay = {
-  setToggleBookmarkCallback: jest.fn(),
-  setBookmarkStatus: jest.fn(),
-  refreshDisplay: jest.fn(),
   showIndex: jest.fn(),
   showSearchScore: jest.fn(),
   showCluster: jest.fn(),

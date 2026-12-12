@@ -1,5 +1,4 @@
 import { backStack } from "./back-stack.js";
-import { bookmarkManager } from "./bookmarks.js";
 import { scoreDisplay } from "./score-display.js";
 import { isTopSheetMode } from "./mobile-sheets.js";
 import { getCurrentSlideIndex, slideState } from "./slide-state.js";
@@ -58,9 +57,7 @@ class SeekSlider {
     this.sliderContainer = document.getElementById("sliderWithTicksContainer");
     this.scoreDisplayElement = document.getElementById("fixedScoreDisplay");
     this.scoreSliderRow = document.getElementById("scoreSliderRow");
-    // Share the singleton from score-display.js. Constructing a second
-    // instance double-binds the star click handler on #scoreText, so a
-    // bookmark toggle would fire twice and immediately cancel itself.
+    // Share the singleton from score-display.js.
     this.scoreDisplayObj = scoreDisplay;
     this.hoverStrip = document.getElementById("sliderHoverStrip");
 
@@ -228,10 +225,10 @@ class SeekSlider {
     if (this.scoreDisplayElement) {
       // Only toggle slider on click, not on hover
       this.scoreDisplayElement.addEventListener("click", (e) => {
-        // Don't toggle slider if clicking on the star icon (for bookmark toggle)
-        // or anywhere in the album row (pulldown, reindex button, progress ring).
-        // In the phone layout the top sheet opens and closes the slider instead.
-        if (e.target.closest(".score-star") || e.target.closest(".album-badge-row") || this.sheetPinned) {
+        // Don't toggle slider if clicking anywhere in the album row (pulldown,
+        // reindex button, progress ring). In the phone layout the top sheet
+        // opens and closes the slider instead.
+        if (e.target.closest(".album-badge-row") || this.sheetPinned) {
           return;
         }
         this.toggleSlider();
@@ -390,13 +387,7 @@ class SeekSlider {
 
     this.resetFadeOutTimer();
     const targetIndex = parseInt(this.slider.value, 10) - 1;
-    let globalIndex;
     if (state.searchResults?.length > 0) {
-      globalIndex = state.searchResults[targetIndex]?.index;
-      // Update bookmark status for the star display
-      const isBookmarked = globalIndex !== undefined ? bookmarkManager.isBookmarked(globalIndex) : false;
-      this.scoreDisplayObj.setBookmarkStatus(globalIndex, isBookmarked);
-
       // showCluster/showSearchScore display index+1, so pass the 0-based
       // targetIndex (matching metadata-drawer's release-time path). Passing
       // targetIndex+1 here double-incremented the badge during the drag, so the
@@ -416,11 +407,7 @@ class SeekSlider {
         );
       }
     } else {
-      globalIndex = targetIndex;
-      // Update bookmark status for the star display
-      const isBookmarked = bookmarkManager.isBookmarked(globalIndex);
-      this.scoreDisplayObj.setBookmarkStatus(globalIndex, isBookmarked);
-      this.scoreDisplayObj.showIndex(globalIndex, this.slider.max);
+      this.scoreDisplayObj.showIndex(targetIndex, this.slider.max);
     }
   }
 

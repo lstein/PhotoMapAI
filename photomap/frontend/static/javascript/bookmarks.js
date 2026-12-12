@@ -216,13 +216,6 @@ class BookmarkManager {
     }
     this.saveBookmarks();
     this.updateAllBookmarkIcons();
-
-    // Update the score display star if in single swiper view
-    if (window.scoreDisplay) {
-      const isBookmarked = this.isBookmarked(globalIndex);
-      window.scoreDisplay.setBookmarkStatus(globalIndex, isBookmarked);
-      window.scoreDisplay.refreshDisplay();
-    }
   }
 
   /**
@@ -318,21 +311,13 @@ class BookmarkManager {
   toggleCurrentBookmark() {
     const { globalIndex } = slideState.getCurrentSlide();
     this.toggleBookmark(globalIndex);
-
-    // Update the score display star if in single swiper view
-    if (window.scoreDisplay) {
-      const isBookmarked = this.isBookmarked(globalIndex);
-      window.scoreDisplay.setBookmarkStatus(globalIndex, isBookmarked);
-      window.scoreDisplay.refreshDisplay();
-    }
   }
 
   /**
-   * Update all bookmark icons in the current view
-   * Only updates grid view bookmark icons (swiper view uses ScoreDisplay star)
+   * Update all bookmark icons in the current view: the grid tiles' stars and
+   * the stars on the single-view slides.
    */
   updateAllBookmarkIcons() {
-    // Update grid bookmark icons only (swiper view uses the star in ScoreDisplay)
     const gridSlides = document.querySelectorAll("#gridViewSwiperWrapper .swiper-slide");
     gridSlides.forEach((slide) => {
       const globalIndex = parseInt(slide.dataset.globalIndex, 10);
@@ -340,6 +325,81 @@ class BookmarkManager {
         this.updateSlideBookmarkIcon(slide, globalIndex);
       }
     });
+    document.querySelectorAll("#singleSwiperContainer .swiper-slide").forEach((slide) => {
+      this.updateSlideStar(slide);
+    });
+  }
+
+  /**
+   * Give a single-view slide its favourites star, pinned to the top-left
+   * corner of the picture (not of the slide: the picture is object-fit:
+   * contain, so on a letterboxed slide the two differ). CSS places it from
+   * the picture's aspect ratio, which is set here once the image has loaded;
+   * the star stays hidden until then rather than appear at the slide corner
+   * and jump.
+   *
+   * The star is appended to the slide, outside the zoom container, so a
+   * pinch does not scale it (it is hidden while zoomed instead), and the
+   * index is read from the slide when clicked, never captured, so it follows
+   * any renumbering of the slide.
+   */
+  addSlideStar(slideEl) {
+    if (!slideEl || slideEl.querySelector(":scope > .slide-star")) {
+      return;
+    }
+    const star = document.createElement("button");
+    star.type = "button";
+    star.className = "slide-star";
+    // Matches setupAccessibility(), which takes every button out of the tab
+    // order; see makeVideoBadge() in video-badge.js for why.
+    star.tabIndex = -1;
+    star.addEventListener("click", (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      // A clicked button keeps focus, and the global Space shortcut would then
+      // be swallowed by it; see video-badge.js.
+      e.currentTarget.blur();
+      const globalIndex = parseInt(slideEl.dataset.globalIndex, 10);
+      if (!isNaN(globalIndex)) {
+        this.toggleBookmark(globalIndex);
+      }
+    });
+    // Double-click / double-tap on the slide flips to the grid, and touch.js
+    // toggles the slideshow on a tap in fullscreen: a tap on the star is
+    // neither.
+    for (const type of ["mousedown", "dblclick", "touchstart", "touchend"]) {
+      star.addEventListener(type, (e) => e.stopPropagation(), { passive: type.startsWith("touch") });
+    }
+
+    const img = slideEl.querySelector("img");
+    const placeStar = () => {
+      if (img?.naturalWidth && img.naturalHeight) {
+        slideEl.style.setProperty("--media-aspect", `${img.naturalWidth / img.naturalHeight}`);
+        star.classList.add("placed");
+      }
+    };
+    if (img?.complete) {
+      placeStar();
+    }
+    img?.addEventListener("load", placeStar);
+
+    slideEl.style.position = "relative";
+    slideEl.appendChild(star);
+    this.updateSlideStar(slideEl);
+  }
+
+  /** Paint a single-view slide's star filled or hollow. */
+  updateSlideStar(slideEl) {
+    const star = slideEl.querySelector(":scope > .slide-star");
+    if (!star) {
+      return;
+    }
+    const isBookmarked = this.isBookmarked(parseInt(slideEl.dataset.globalIndex, 10));
+    star.innerHTML = isBookmarked ? BOOKMARK_FILLED_SVG : BOOKMARK_SVG;
+    star.classList.toggle("bookmarked", isBookmarked);
+    star.title = isBookmarked ? "Remove from favorites" : "Add to favorites";
+    star.setAttribute("aria-pressed", String(isBookmarked));
+    star.setAttribute("aria-label", "Favorite");
   }
 
   /**
@@ -1076,6 +1136,11 @@ export function toggleCurrentBookmark() {
 // Export for adding bookmark icons to slides
 export function addBookmarkIconToSlide(slideEl, globalIndex) {
   bookmarkManager.addBookmarkIconToSlide(slideEl, globalIndex);
+}
+
+// Export for adding the favourites star to a single-view slide
+export function addSlideStar(slideEl) {
+  bookmarkManager.addSlideStar(slideEl);
 }
 
 // Export for updating icons after slide changes

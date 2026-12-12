@@ -90,18 +90,6 @@
   white-space: nowrap;
 }
 
-/* Star icon styling within score display */
-.fixed-score-display .score-star {
-  vertical-align: middle;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: transform 0.15s ease;
-}
-
-.fixed-score-display .score-star:hover {
-  transform: scale(1.2);
-}
-
 .fixed-score-display.visible {
   display: flex;
   opacity: 0.7;
@@ -126,11 +114,6 @@
 
 /* Hide score display in fullscreen mode */
 :is(:fullscreen, :-webkit-full-screen) .fixed-score-display {
-  display: none !important;
-}
-
-/* Hide the star in grid view (but keep the score display visible) */
-.grid-view-active .fixed-score-display .score-star {
   display: none !important;
 }
 
